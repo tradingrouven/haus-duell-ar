@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Haus-Duell AR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--acc:#ffb020;--red:#ff3b3b;--ok:#38e07b;--ink:#f2f2f2;--pan:rgba(10,12,14,.72)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.4 "Chakra Petch",system-ui,sans-serif;overflow:hidden;touch-action:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+input,select{font:inherit;font-size:16px}
+.hide{display:none!important}
+
+/* ---------- Menü ---------- */
+#menu{position:fixed;inset:0;overflow-y:auto;touch-action:pan-y;background:#0d1012;padding:max(20px,env(safe-area-inset-top)) 18px max(24px,env(safe-area-inset-bottom))}
+#menu .wrap{max-width:720px;margin:0 auto}
+h1{font-size:40px;line-height:1.05;margin:8px 0 4px;letter-spacing:.5px}
+h1 b{color:var(--acc)}
+.sub{opacity:.75;margin:0 0 18px}
+h2{font-size:18px;margin:22px 0 8px;color:var(--acc)}
+.card{background:#171b1f;border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.btn{background:var(--acc);color:#111;font-weight:700;padding:12px 18px;border-radius:12px;min-height:48px}
+.btn.alt{background:#2a3036;color:var(--ink)}
+.btn:disabled{opacity:.4}
+.code{font-size:34px;font-weight:700;letter-spacing:6px;color:var(--acc)}
+#codeIn{width:150px;padding:10px 12px;border-radius:10px;border:2px solid #333;background:#0d1012;color:var(--ink);text-transform:uppercase;letter-spacing:4px;font-weight:700}
+.seg{display:flex;background:#0d1012;border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;padding:10px 12px;border-radius:9px;background:none;min-height:44px}
+.seg button.on{background:var(--acc);color:#111;font-weight:700}
+.guns{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.gun{background:#0d1012;border:2px solid transparent;border-radius:12px;padding:10px;text-align:left}
+.gun.on{border-color:var(--acc)}
+.gun b{display:block}
+.gun small{opacity:.65;font-size:13px}
+.gun .bars{margin-top:6px;display:grid;gap:3px}
+.bar{height:5px;background:#2a3036;border-radius:3px}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:3px}
+.cat{font-size:13px;opacity:.6;margin:10px 0 4px}
+#status{min-height:22px;color:var(--ok)}
+.warn{color:var(--red)}
+.rules li{margin-bottom:4px}
+
+/* ---------- Spiel ---------- */
+#game{position:fixed;inset:0}
+#cam{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform-origin:center}
+#vign{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 120px 40px rgba(255,0,0,0);transition:box-shadow .35s}
+#vign.hurt{box-shadow:inset 0 0 160px 70px rgba(255,0,0,.75);transition:none}
+#scope{position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at center,transparent 0 34vmin,#000 34.4vmin)}
+#scope:after{content:"";position:absolute;left:50%;top:0;bottom:0;width:2px;background:#000;transform:translateX(-1px)}
+#scope:before{content:"";position:absolute;top:50%;left:0;right:0;height:2px;background:#000;transform:translateY(-1px)}
+#cross{position:absolute;left:50%;top:50%;width:64px;height:64px;transform:translate(-50%,-50%);pointer-events:none}
+#cross svg{width:100%;height:100%;overflow:visible}
+#cross .c{stroke:#fff;stroke-width:2.5;filter:drop-shadow(0 0 2px #000)}
+#cross.lock .c{stroke:var(--red)}
+#hitmark{position:absolute;left:50%;top:50%;width:46px;height:46px;transform:translate(-50%,-50%);opacity:0;pointer-events:none}
+#hitmark.on{opacity:1;transition:none}
+#hitmark{transition:opacity .4s}
+#hitmark line{stroke:#fff;stroke-width:4}
+#hitmark.hs line{stroke:var(--red)}
+#weapon{position:absolute;left:50%;bottom:-4px;width:min(46vw,340px,45vh);transform:translateX(-50%);pointer-events:none;transition:transform .06s}
+#weapon.kick{transform:translateX(-50%) translateY(14px) rotate(-2deg)}
+#weapon svg{width:100%;height:auto;display:block;filter:drop-shadow(0 6px 10px rgba(0,0,0,.6))}
+#flash{position:absolute;left:50%;bottom:min(23vw,170px,22vh);width:70px;height:70px;transform:translate(-50%,0);border-radius:50%;background:radial-gradient(#fff6c0,#ffb020 40%,transparent 70%);opacity:0;pointer-events:none}
+#flash.on{opacity:1}
+
+.hud{position:absolute;left:0;right:0;top:0;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));display:flex;justify-content:space-between;gap:10px;pointer-events:none}
+.pan{background:var(--pan);border-radius:12px;padding:6px 10px}
+.hp{width:min(34vw,220px)}
+.hp .bar{height:9px;background:#333}
+.hp .bar i{background:var(--ok);transition:width .25s}
+.lbl{font-size:13px;opacity:.8;display:flex;justify-content:space-between;gap:8px}
+#timer{font-size:26px;font-weight:700;text-align:center;min-width:90px}
+#role{font-size:13px;text-align:center}
+#feed{position:absolute;right:max(12px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 64px);display:grid;gap:4px;justify-items:end;pointer-events:none;font-size:14px}
+#feed div{background:var(--pan);padding:3px 8px;border-radius:8px}
+#banner{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);text-align:center;font-size:30px;font-weight:700;text-shadow:0 2px 10px #000;pointer-events:none;width:90%}
+#banner small{display:block;font-size:17px;font-weight:500}
+
+.fire{position:absolute;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 10px);width:96px;height:96px;border-radius:50%;background:rgba(255,59,59,.55);border:3px solid rgba(255,255,255,.7);font-weight:700;font-size:15px;touch-action:none}
+.fire.down{background:rgba(255,59,59,.9);transform:scale(.94)}
+#fireL{left:max(18px,env(safe-area-inset-left))}
+#fireR{right:max(18px,env(safe-area-inset-right))}
+.side{position:absolute;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 120px);display:grid;gap:8px}
+#sideL{left:max(18px,env(safe-area-inset-left))}
+#sideR{right:max(18px,env(safe-area-inset-right));justify-items:end}
+.sb{background:var(--pan);border:2px solid rgba(255,255,255,.25);border-radius:12px;min-width:56px;min-height:48px;padding:6px 10px;font-size:13px;font-weight:700;touch-action:none}
+.sb.on{border-color:var(--acc);color:var(--acc)}
+#ammo{position:absolute;left:50%;bottom:calc(max(10px,env(safe-area-inset-bottom)) + 2px);transform:translateX(-50%);text-align:center;pointer-events:none;text-shadow:0 1px 4px #000;font-weight:700}
+#ammo .n{font-size:24px}
+#loading{position:absolute;left:50%;top:62%;transform:translateX(-50%);background:var(--pan);padding:6px 12px;border-radius:10px;font-size:14px;pointer-events:none}
+#quit{position:absolute;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 70px);transform:translateX(-50%);font-size:12px;padding:4px 10px;opacity:.7}
+#nade{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border-radius:50%;background:#3d4a2a;border:2px solid #111;pointer-events:none;opacity:0}
+#nade.fly{animation:fly 1s ease-in forwards}
+@keyframes fly{0%{opacity:1;transform:translateY(40vh) scale(1.6)}60%{opacity:1;transform:translateY(-6vh) scale(.6)}100%{opacity:.9;transform:translateY(2vh) scale(.35)}}
+#boom{position:absolute;inset:0;background:radial-gradient(circle at center,rgba(255,240,180,.95),rgba(255,120,0,.6) 30%,transparent 60%);opacity:0;pointer-events:none}
+#boom.on{opacity:1;transition:none}
+#boom{transition:opacity .6s}
+#over{position:absolute;inset:0;background:rgba(0,0,0,.8);display:grid;place-items:center;text-align:center;padding:20px}
+#over h2{font-size:38px;margin:0 0 6px;color:var(--acc)}
+#dead{position:absolute;inset:0;background:rgba(60,0,0,.6);display:grid;place-items:center;text-align:center;font-size:24px;font-weight:700;pointer-events:none}
+@media (prefers-reduced-motion:reduce){#weapon,#vign,#hitmark,#boom{transition:none}}
+</style>
+</head>
+<body>
+
+<!-- =========== MENÜ =========== -->
+<div id="menu"><div class="wrap">
+  <h1>Haus-<b>Duell</b> AR</h1>
+  <p class="sub">Zwei iPhones, eine Wohnung. Die Kamera ist dein Visier: Ziel in die Mitte, Feuer links oder rechts.</p>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div><b>1. Spiel verbinden</b><br><small style="opacity:.7">Einer erstellt, der andere tritt mit dem Code bei.</small></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="hostBtn">Spiel erstellen</button>
+      <input id="codeIn" maxlength="4" placeholder="CODE" autocomplete="off" autocapitalize="characters">
+      <button class="btn alt" id="joinBtn">Beitreten</button>
+    </div>
+    <div id="codeBox" class="hide" style="margin-top:10px">Dein Code: <span class="code" id="codeOut">----</span><br><small style="opacity:.7">Gib diesen Code auf dem Handy deines Freundes ein.</small></div>
+    <div id="status" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card" id="hostOpts">
+    <b>2. Rollen und Runde</b> <small style="opacity:.7">(stellt der Ersteller ein)</small>
+    <div class="cat">Meine Rolle</div>
+    <div class="seg" id="roleSeg"><button data-v="def" class="on">Verteidiger</button><button data-v="att">Angreifer</button></div>
+    <div class="cat">Rundenzeit</div>
+    <div class="seg" id="timeSeg"><button data-v="180">3 Min</button><button data-v="300" class="on">5 Min</button><button data-v="480">8 Min</button></div>
+    <ul class="rules" style="font-size:14px;opacity:.8;padding-left:18px;margin:12px 0 0">
+      <li><b>Verteidiger</b>: 1 Leben, 150 HP, versteckt sich zuerst 20 Sekunden lang. Gewinnt, wenn die Zeit abläuft oder der Angreifer alle Leben verliert.</li>
+      <li><b>Angreifer</b>: 3 Leben à 100 HP, nach dem Tod 8 Sekunden zurück zum Startpunkt. Gewinnt, wenn der Verteidiger fällt.</li>
+      <li>Kopftreffer (oberer Teil der Person) machen doppelten Schaden.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <b>3. Ausrüstung</b>
+    <div class="cat">Hauptwaffe</div>
+    <div class="guns" id="primList"></div>
+    <div class="cat">Zweitwaffe</div>
+    <div class="guns" id="secList"></div>
+    <div class="cat">Granaten (pro Leben)</div>
+    <div style="font-size:14px;opacity:.85">2 Splittergranaten (grosser Radius, mittlerer Schaden) und 1 Handgranate (Sprengsatz, kleiner Radius, hoher Schaden). Werfen, 2 Sekunden warten, Bumm: Trifft, wenn der Gegner bei der Explosion im Bild ist.</div>
+  </div>
+
+  <div class="row">
+    <button class="btn" id="startBtn" disabled>Runde starten</button>
+    <button class="btn alt" id="soloBtn">Übungsmodus (allein)</button>
+  </div>
+  <p style="font-size:13px;opacity:.6;margin-top:14px">Treffer werden per Personenerkennung auf deinem Handy erkannt: Ist eine Person im Fadenkreuz, wenn du abdrückst, zählt der Schuss. Spielt nur mit Leuten, die mitspielen, und passt auf Treppen auf.</p>
+</div></div>
+
+<!-- =========== SPIEL =========== -->
+<div id="game" class="hide">
+  <video id="cam" playsinline muted autoplay></video>
+  <div id="scope" class="hide"></div>
+  <div id="boom"></div>
+  <div id="vign"></div>
+  <div id="cross"><svg viewBox="-32 -32 64 64"><g class="c" fill="none"><circle r="14"/><line x1="-30" y1="0" x2="-18" y2="0"/><line x1="18" y1="0" x2="30" y2="0"/><line x1="0" y1="-30" x2="0" y2="-18"/><line x1="0" y1="18" x2="0" y2="30"/></g><circle r="2" fill="#fff"/></svg></div>
+  <svg id="hitmark" viewBox="-23 -23 46 46"><line x1="-18" y1="-18" x2="-7" y2="-7"/><line x1="18" y1="-18" x2="7" y2="-7"/><line x1="-18" y1="18" x2="-7" y2="7"/><line x1="18" y1="18" x2="7" y2="7"/></svg>
+  <div id="nade"></div>
+  <div id="flash"></div>
+  <div id="weapon"></div>
+
+  <div class="hud">
+    <div class="pan hp">
+      <div class="lbl"><span>Ich</span><span id="myLives"></span></div>
+      <div class="bar"><i id="myHp" style="width:100%"></i></div>
+    </div>
+    <div class="pan"><div id="timer">--:--</div><div id="role"></div></div>
+    <div class="pan hp">
+      <div class="lbl"><span>Gegner</span><span id="opLives"></span></div>
+      <div class="bar"><i id="opHp" style="width:100%;background:var(--red)"></i></div>
+    </div>
+  </div>
+  <button class="sb" id="quit">Beenden</button>
+  <div id="feed"></div>
+  <div id="banner"></div>
+  <div id="loading">Lade Zielerkennung …</div>
+
+  <div class="side" id="sideL">
+    <button class="sb" id="nadeBtn">Granate</button>
+    <button class="sb" id="nadeType">Splitter ×2</button>
+  </div>
+  <div class="side" id="sideR">
+    <button class="sb" id="zoomBtn">Zielfernrohr</button>
+    <button class="sb" id="swapBtn">Waffe wechseln</button>
+    <button class="sb" id="reloadBtn">Nachladen</button>
+  </div>
+  <button class="fire" id="fireL">FEUER</button>
+  <button class="fire" id="fireR">FEUER</button>
+  <div id="ammo"><div id="gunName"></div><div class="n" id="ammoN"></div></div>
+
+  <div id="dead" class="hide"></div>
+  <div id="over" class="hide"><div><h2 id="overT"></h2><p id="overS"></p><div class="row" style="justify-content:center"><button class="btn" id="againBtn">Zurück zum Menü</button></div></div></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js"></script>
+<script>
+{
+// ================= Waffen =================
+// dmg = Körpertreffer, rpm = Schuss/Min, mag, rl = Nachladezeit s, auto, acc = Treffsicherheit, tol = wie grosszügig die Trefferzone ist
+const GUNS = {
+  // Sturmgewehre
+  ak47:{n:'AK-47',c:'Sturmgewehr',dmg:34,rpm:600,mag:30,rl:2.5,auto:1,acc:.86,tol:1,shape:'ar',snd:[1100,.16]},
+  m4:  {n:'M4A1',c:'Sturmgewehr',dmg:28,rpm:750,mag:30,rl:2.2,auto:1,acc:.92,tol:1,shape:'ar',snd:[1500,.13]},
+  g36: {n:'G36',c:'Sturmgewehr',dmg:30,rpm:700,mag:30,rl:2.4,auto:1,acc:.9,tol:1,shape:'ar',snd:[1300,.14]},
+  scar:{n:'SCAR-H',c:'Sturmgewehr',dmg:40,rpm:550,mag:20,rl:2.6,auto:1,acc:.88,tol:1,shape:'ar',snd:[950,.17]},
+  // Maschinenpistolen
+  mp5: {n:'MP5',c:'Maschinenpistole',dmg:22,rpm:800,mag:30,rl:1.9,auto:1,acc:.9,tol:1.05,shape:'smg',snd:[1900,.1]},
+  uzi: {n:'UZI',c:'Maschinenpistole',dmg:18,rpm:950,mag:32,rl:1.8,auto:1,acc:.84,tol:1.05,shape:'smg',snd:[2100,.09]},
+  // Präzision
+  m14: {n:'M14',c:'Präzisionsgewehr',dmg:55,rpm:240,mag:20,rl:2.6,auto:0,acc:.95,tol:.9,zoom:2,shape:'dmr',snd:[800,.22]},
+  awm: {n:'AWM',c:'Scharfschützengewehr',dmg:95,rpm:45,mag:5,rl:3.5,auto:0,acc:.99,tol:.8,zoom:3,hsx:2.5,shape:'sniper',snd:[600,.35]},
+  m82: {n:'Barrett M82',c:'Scharfschützengewehr',dmg:110,rpm:90,mag:10,rl:3.8,auto:0,acc:.93,tol:.8,zoom:3,hsx:2,shape:'sniper',snd:[450,.4]},
+  // Pumpguns
+  r870:{n:'Remington 870',c:'Pumpgun',dmg:100,rpm:70,mag:7,rl:3.2,auto:0,acc:1,tol:1.35,shot:1,shape:'shotgun',snd:[500,.3]},
+  spas:{n:'SPAS-12',c:'Pumpgun',dmg:90,rpm:100,mag:8,rl:3.4,auto:0,acc:1,tol:1.4,shot:1,shape:'shotgun',snd:[550,.28]},
+  // Pistolen
+  glock:{n:'Glock 17',c:'Pistole',dmg:20,rpm:420,mag:17,rl:1.5,auto:0,acc:.9,tol:1,shape:'pistol',snd:[2000,.1]},
+  usp: {n:'USP .45',c:'Pistole',dmg:26,rpm:350,mag:12,rl:1.6,auto:0,acc:.92,tol:1,shape:'pistol',snd:[1700,.11]},
+  m9:  {n:'Beretta M9',c:'Pistole',dmg:22,rpm:380,mag:15,rl:1.5,auto:0,acc:.9,tol:1,shape:'pistol',snd:[1800,.1]},
+  deagle:{n:'Desert Eagle',c:'Pistole',dmg:50,rpm:150,mag:7,rl:2,auto:0,acc:.85,tol:.95,shape:'pistol',snd:[900,.2]}
+};
+const PRIM = ['ak47','m4','g36','scar','mp5','uzi','m14','awm','m82','r870','spas'];
+const SEC  = ['glock','usp','m9','deagle'];
+const NADES = {frag:{n:'Splitter',dmg:55,zone:1,cnt:2},he:{n:'Hand',dmg:110,zone:.45,cnt:1}};
+
+const SHAPES = {
+ ar:'<svg viewBox="0 0 300 200"><path d="M118 200 L128 70 L172 70 L182 200Z" fill="#2b2b2b"/><rect x="138" y="8" width="24" height="70" rx="4" fill="#1d1d1d"/><path d="M125 120 L175 120 L190 200 L110 200Z" fill="#3a3a3a"/><path d="M160 130 L205 175 L190 190 L150 150Z" fill="#6b4a2b"/><rect x="132" y="60" width="36" height="16" fill="#111"/></svg>',
+ smg:'<svg viewBox="0 0 300 200"><path d="M125 200 L132 90 L168 90 L175 200Z" fill="#222"/><rect x="141" y="40" width="18" height="55" rx="4" fill="#1a1a1a"/><path d="M158 120 L200 165 L186 180 L150 140Z" fill="#2e2e2e"/><rect x="128" y="85" width="44" height="12" fill="#111"/></svg>',
+ dmr:'<svg viewBox="0 0 300 200"><path d="M120 200 L130 60 L170 60 L180 200Z" fill="#5a3d22"/><rect x="142" y="4" width="16" height="66" rx="3" fill="#1a1a1a"/><rect x="128" y="40" width="44" height="22" rx="8" fill="#111"/></svg>',
+ sniper:'<svg viewBox="0 0 300 200"><path d="M118 200 L128 70 L172 70 L182 200Z" fill="#3d4a2a"/><rect x="144" y="0" width="12" height="80" rx="3" fill="#1a1a1a"/><rect x="124" y="30" width="52" height="30" rx="12" fill="#0e0e0e"/><circle cx="150" cy="45" r="9" fill="#2a4b6b"/></svg>',
+ shotgun:'<svg viewBox="0 0 300 200"><path d="M122 200 L130 60 L170 60 L178 200Z" fill="#2a2a2a"/><rect x="136" y="6" width="28" height="64" rx="6" fill="#151515"/><rect x="128" y="88" width="44" height="34" rx="6" fill="#6b4a2b"/></svg>',
+ pistol:'<svg viewBox="0 0 300 200"><rect x="128" y="70" width="44" height="60" rx="6" fill="#222"/><rect x="140" y="50" width="20" height="30" rx="3" fill="#111"/><path d="M135 125 L165 125 L175 200 L125 200Z" fill="#2c2c2c"/></svg>'
+};
+
+// ================= Zustand =================
+const $ = id => document.getElementById(id);
+const S = {
+  role:'def', time:300, prim:'ak47', sec:'glock',
+  peer:null, conn:null, host:false, solo:false,
+  running:false, phase:'idle', endAt:0,
+  hp:150, maxHp:150, lives:1, opHp:100, opMax:100, opLives:3,
+  cur:'prim', ammo:{}, reloading:false, lastShot:0, heat:0,
+  nadeType:'frag', nades:{frag:2,he:1}, zoom:false, dead:false,
+  model:null, persons:[], detAt:0, holding:false
+};
+
+// ================= Menü aufbauen =================
+function bars(g){
+  const pct = (v,max)=>Math.max(6,Math.min(100,v/max*100))|0;
+  return `<div class="bars"><div class="bar" title="Schaden"><i style="width:${pct(g.dmg,110)}%"></i></div><div class="bar" title="Feuerrate"><i style="width:${pct(g.rpm,950)}%"></i></div><div class="bar" title="Präzision"><i style="width:${pct(g.acc*100-60,40)}%"></i></div></div>`;
+}
+function gunList(el, ids, key){
+  el.innerHTML = ids.map(id=>{const g=GUNS[id];return `<button class="gun${S[key]===id?' on':''}" data-id="${id}"><b>${g.n}</b><small>${g.c} · ${g.mag} Schuss</small>${bars(g)}</button>`}).join('');
+  el.onclick = e=>{const b=e.target.closest('.gun'); if(!b) return; S[key]=b.dataset.id; gunList(el,ids,key); save();};
+}
+function seg(el,key,num){
+  el.onclick = e=>{const b=e.target.closest('button'); if(!b) return; [...el.children].forEach(x=>x.classList.toggle('on',x===b)); S[key]=num?+b.dataset.v:b.dataset.v; save();};
+}
+function save(){try{localStorage.setItem('hd-load',JSON.stringify({prim:S.prim,sec:S.sec}))}catch(e){}}
+try{const l=JSON.parse(localStorage.getItem('hd-load')||'{}'); if(GUNS[l.prim])S.prim=l.prim; if(GUNS[l.sec])S.sec=l.sec;}catch(e){}
+gunList($('primList'),PRIM,'prim'); gunList($('secList'),SEC,'sec');
+seg($('roleSeg'),'role'); seg($('timeSeg'),'time',1);
+
+const status = (t,bad)=>{$('status').textContent=t; $('status').className=bad?'warn':'';};
+
+// ================= Verbindung (PeerJS / WebRTC) =================
+const PFX='hausduell-ar-';
+function code(){const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.from({length:4},()=>a[Math.random()*a.length|0]).join('')}
+function makePeer(id){
+  return new Peer(id,{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:global.stun.twilio.com:3478'}]}});
+}
+$('hostBtn').onclick = ()=>{
+  if(!window.Peer) return status('Verbindungsbibliothek nicht geladen. Internet prüfen.',1);
+  cleanupPeer();
+  const c = code(); S.host=true;
+  S.peer = makePeer(PFX+c);
+  status('Erstelle Spiel …');
+  S.peer.on('open',()=>{$('codeBox').classList.remove('hide'); $('codeOut').textContent=c; status('Warte auf Mitspieler …');});
+  S.peer.on('connection',cn=>{ if(S.conn){cn.close();return;} bind(cn); });
+  S.peer.on('error',e=>status('Fehler: '+e.type,1));
+};
+$('joinBtn').onclick = ()=>{
+  if(!window.Peer) return status('Verbindungsbibliothek nicht geladen. Internet prüfen.',1);
+  const c = $('codeIn').value.trim().toUpperCase(); if(c.length!==4) return status('Bitte den 4-stelligen Code eingeben.',1);
+  cleanupPeer(); S.host=false;
+  S.peer = makePeer();
+  status('Verbinde …');
+  S.peer.on('open',()=>bind(S.peer.connect(PFX+c,{reliable:true})));
+  S.peer.on('error',e=>status(e.type==='peer-unavailable'?'Kein Spiel mit diesem Code gefunden.':'Fehler: '+e.type,1));
+};
+function cleanupPeer(){try{S.conn&&S.conn.close();S.peer&&S.peer.destroy();}catch(e){} S.conn=null;S.peer=null;}
+function bind(cn){
+  S.conn=cn;
+  cn.on('open',()=>{
+    status(S.host?'Mitspieler verbunden! Rolle wählen und Runde starten.':'Verbunden! Warte, bis der Ersteller die Runde startet.');
+    $('startBtn').disabled=!S.host;
+    $('hostOpts').style.opacity=S.host?1:.45;
+  });
+  cn.on('data',onMsg);
+  cn.on('close',()=>{S.conn=null; status('Verbindung getrennt.',1); $('startBtn').disabled=true; if(S.running&&!S.solo) feed('Gegner hat die Verbindung verloren');});
+}
+const send = m=>{try{S.conn&&S.conn.open&&S.conn.send(m)}catch(e){}};
+
+$('startBtn').onclick = async ()=>{
+  if(!S.conn) return;
+  await unlock();
+  const opRole = S.role==='def'?'att':'def';
+  send({t:'start',role:opRole,time:S.time});
+  begin(S.role,S.time,false);
+};
+$('soloBtn').onclick = async ()=>{await unlock(); begin('att',S.time,true);};
+
+function onMsg(m){
+  switch(m.t){
+    case 'start': unlock().finally(()=>begin(m.role,m.time,false)); break;
+    case 'hit': takeHit(m); break;
+    case 'state': S.opHp=m.hp; S.opMax=m.max; S.opLives=m.lives; drawHud(); if(m.died) feed(`Gegner ausgeschaltet! (${m.lives} Leben übrig)`); break;
+    case 'shotAt': if(S.running&&!S.dead) feed('Du wirst beschossen!'); break;
+    case 'nade': if(S.running) feed('Granate! In Deckung!'); break;
+    case 'over': finish(m.winner); break;
+    case 'quit': finish(null,'Gegner hat das Spiel beendet.'); break;
+  }
+}
+
+// ================= Kamera + Erkennung =================
+async function startCam(){
+  const v=$('cam');
+  if(v.srcObject) return;
+  const st = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+  v.srcObject=st; await v.play();
+}
+async function loadModel(){
+  if(S.model) return;
+  $('loading').classList.remove('hide');
+  try{
+    S.model = await cocoSsd.load({base:'lite_mobilenet_v2'});
+    $('loading').classList.add('hide');
+    detectLoop();
+  }catch(e){ $('loading').textContent='Zielerkennung konnte nicht laden. Internet prüfen und neu öffnen.'; }
+}
+async function detectLoop(){
+  const v=$('cam');
+  while(S.model){
+    if(S.running && v.readyState>=2){
+      try{
+        const r = await S.model.detect(v,6,.45);
+        S.persons = r.filter(d=>d.class==='person').map(d=>({x:d.bbox[0],y:d.bbox[1],w:d.bbox[2],h:d.bbox[3]}));
+        S.detAt = performance.now();
+        $('cross').classList.toggle('lock',!!aimTarget(GUNS[gunId()].tol));
+      }catch(e){}
+    }
+    await new Promise(r=>setTimeout(r,30));
+  }
+}
+// Person unter dem Fadenkreuz finden (Bildmitte = Videomitte, da object-fit:cover symmetrisch beschneidet)
+function aimTarget(tol){
+  const v=$('cam'), cx=v.videoWidth/2, cy=v.videoHeight/2;
+  let best=null;
+  for(const p of S.persons){
+    const shrink = (1-Math.min(1.2,tol)*.75)/2; // Ränder der Box zählen nicht voll
+    const x0=p.x+p.w*shrink, x1=p.x+p.w*(1-shrink);
+    if(cx>=x0&&cx<=x1&&cy>=p.y&&cy<=p.y+p.h){
+      const hs = cy < p.y+p.h*.16;
+      const close = Math.min(1,p.h/v.videoHeight/0.75);
+      if(!best||p.h>best.p.h) best={p,hs,close};
+    }
+  }
+  return best;
+}
+
+// ================= Audio =================
+let AC=null;
+async function unlock(){
+  try{ if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)(); if(AC.state!=='running') await AC.resume(); }catch(e){}
+}
+function bang(freq,len,vol=.8){
+  if(!AC) return;
+  const n=AC.sampleRate*len|0, buf=AC.createBuffer(1,n,AC.sampleRate), d=buf.getChannelData(0);
+  for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);
+  const s=AC.createBufferSource(); s.buffer=buf;
+  const f=AC.createBiquadFilter(); f.type='lowpass'; f.frequency.value=freq;
+  const g=AC.createGain(); g.gain.value=vol;
+  s.connect(f).connect(g).connect(AC.destination); s.start();
+}
+function beep(freq,len,vol=.15){
+  if(!AC) return;
+  const o=AC.createOscillator(),g=AC.createGain(); o.frequency.value=freq; g.gain.value=vol;
+  g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+len);
+  o.connect(g).connect(AC.destination); o.start(); o.stop(AC.currentTime+len);
+}
+const click=()=>beep(300,.05,.2);
+
+// ================= Spielablauf =================
+const gunId = ()=>S.cur==='prim'?S.prim:S.sec;
+let tick=null, wake=null;
+
+async function begin(role,time,solo){
+  S.role=role; S.time=time; S.solo=solo;
+  $('menu').classList.add('hide'); $('game').classList.remove('hide');
+  $('over').classList.add('hide'); $('dead').classList.add('hide');
+  try{ await startCam(); }catch(e){
+    $('banner').innerHTML='Kamera nicht verfügbar<small>Erlaube den Kamerazugriff in Safari (aA-Menü → Website-Einstellungen) und lade neu.</small>';
+    return;
+  }
+  try{ wake = await navigator.wakeLock?.request('screen'); }catch(e){}
+  const def = role==='def';
+  S.maxHp = def?150:100; S.hp=S.maxHp; S.lives=def?1:3;
+  S.opMax = def?100:150; S.opHp=S.opMax; S.opLives=def?3:1;
+  S.cur='prim'; S.ammo={prim:GUNS[S.prim].mag,sec:GUNS[S.sec].mag}; S.reloading=false; S.heat=0;
+  S.nades={frag:NADES.frag.cnt,he:NADES.he.cnt}; S.zoom=false; S.dead=false;
+  $('role').textContent = solo?'Übung':(def?'Verteidiger':'Angreifer');
+  S.running=true;
+  setGun(); drawHud(); loadModel();
+  const head = solo?3:20;
+  S.phase='prep'; S.endAt = Date.now()+(head+time)*1000; S.goAt=Date.now()+head*1000;
+  clearInterval(tick); tick=setInterval(loop,200); loop();
+}
+function loop(){
+  if(!S.running) return;
+  const now=Date.now();
+  if(S.phase==='prep'){
+    const s=Math.ceil((S.goAt-now)/1000);
+    $('banner').innerHTML = S.solo?`Übung startet in ${s}<small>Ziele auf eine Person und drück Feuer</small>`:(S.role==='def'?`Versteck dich! ${s}<small>Der Angreifer wartet am Startpunkt</small>`:`Warte am Startpunkt ${s}<small>Der Verteidiger versteckt sich</small>`);
+    $('timer').textContent=fmt(S.time);
+    if(now>=S.goAt){S.phase='fight'; $('banner').innerHTML='LOS!'; beep(880,.3,.25); setTimeout(()=>{if($('banner').textContent==='LOS!')$('banner').innerHTML=''},1200);}
+    return;
+  }
+  const left=Math.max(0,(S.endAt-now)/1000);
+  $('timer').textContent=fmt(left);
+  if(left<=0 && !S.solo && S.host) { send({t:'over',winner:'def'}); finish('def'); }
+  if(left<=0 && S.solo) finish(null,'Übungszeit vorbei.');
+}
+const fmt = s=>{s=Math.ceil(s);return `${s/60|0}:${String(s%60).padStart(2,'0')}`};
+
+function setGun(){
+  const g=GUNS[gunId()];
+  $('weapon').innerHTML=SHAPES[g.shape];
+  $('gunName').textContent=g.n;
+  $('zoomBtn').classList.toggle('hide',!g.zoom);
+  if(!g.zoom) setZoom(false);
+  drawAmmo();
+}
+function drawAmmo(){
+  $('ammoN').textContent = S.reloading?'Lädt …':`${S.ammo[S.cur]} / ${GUNS[gunId()].mag}`;
+  const t=S.nadeType; $('nadeType').textContent=`${NADES[t].n} ×${S.nades[t]}`;
+  $('nadeBtn').disabled = S.nades[t]<=0;
+}
+function drawHud(){
+  $('myHp').style.width=(S.hp/S.maxHp*100)+'%';
+  $('opHp').style.width=(S.opHp/S.opMax*100)+'%';
+  $('myLives').textContent='♥'.repeat(Math.max(0,S.lives));
+  $('opLives').textContent=S.solo?'':'♥'.repeat(Math.max(0,S.opLives)); document.querySelectorAll('.hp')[1].style.visibility=S.solo?'hidden':'';
+}
+function feed(t){
+  const d=document.createElement('div'); d.textContent=t; $('feed').prepend(d);
+  setTimeout(()=>d.remove(),3500);
+  while($('feed').children.length>4) $('feed').lastChild.remove();
+}
+const canAct = ()=>S.running&&S.phase==='fight'&&!S.dead;
+
+// ---------- Schiessen ----------
+function shoot(){
+  if(!canAct()||S.reloading) return;
+  const g=GUNS[gunId()], now=performance.now();
+  if(now-S.lastShot < 60000/g.rpm) return;
+  if(S.ammo[S.cur]<=0){ click(); reload(); return; }
+  S.lastShot=now; S.ammo[S.cur]--;
+  bang(g.snd[0],g.snd[1]);
+  $('flash').classList.add('on'); $('weapon').classList.add('kick');
+  setTimeout(()=>{$('flash').classList.remove('on');$('weapon').classList.remove('kick')},60);
+  // Streuung bei Dauerfeuer
+  S.heat = Math.min(.45, S.heat*Math.exp(-(now-(S.heatAt||now))/400) + (g.auto?.06:.02)); S.heatAt=now;
+  const fresh = now-S.detAt < 600;
+  const tgt = fresh && aimTarget(g.tol);
+  if(tgt){
+    const acc = (S.zoom?Math.min(1,g.acc+.05):g.acc) - S.heat;
+    if(Math.random()<acc){
+      let dmg=g.dmg;
+      if(g.shot) dmg=Math.round(g.dmg*Math.max(.2,tgt.close));     // Pumpgun: nah = viel Schaden
+      if(tgt.hs) dmg=Math.round(dmg*(g.hsx||2));
+      hitMarker(tgt.hs);
+      if(S.solo){ feed(`Treffer${tgt.hs?' (Kopf)':''}: ${dmg} Schaden`); }
+      else send({t:'hit',dmg,w:g.n,hs:tgt.hs});
+    }
+  } else if(!S.solo) send({t:'shotAt'});
+  drawAmmo();
+  if(S.ammo[S.cur]<=0) setTimeout(reload,250);
+}
+function hitMarker(hs){
+  const h=$('hitmark'); h.classList.toggle('hs',hs); h.classList.add('on');
+  beep(hs?1400:1000,.08,.2);
+  setTimeout(()=>h.classList.remove('on'),120);
+}
+function reload(){
+  const g=GUNS[gunId()];
+  if(S.reloading||S.ammo[S.cur]===g.mag||!S.running) return;
+  S.reloading=true; drawAmmo(); setZoom(false);
+  beep(220,.08,.15);
+  const slot=S.cur;
+  setTimeout(()=>{ S.ammo[slot]=GUNS[slot==='prim'?S.prim:S.sec].mag; S.reloading=false; beep(440,.08,.15); drawAmmo(); }, g.rl*1000);
+}
+function swap(){
+  if(!S.running) return;
+  S.cur = S.cur==='prim'?'sec':'prim'; S.reloading=false; click(); setGun();
+}
+function setZoom(on){
+  const g=GUNS[gunId()];
+  S.zoom = !!(on && g.zoom);
+  $('scope').classList.toggle('hide',!S.zoom);
+  $('cross').classList.toggle('hide',S.zoom);
+  $('weapon').classList.toggle('hide',S.zoom);
+  $('cam').style.transform = S.zoom?`scale(${g.zoom})`:'';
+  $('zoomBtn').classList.toggle('on',S.zoom);
+}
+
+// ---------- Granaten ----------
+function throwNade(){
+  const t=S.nadeType;
+  if(!canAct()||S.nades[t]<=0) return;
+  S.nades[t]--; drawAmmo();
+  const n=$('nade'); n.classList.remove('fly'); void n.offsetWidth; n.classList.add('fly');
+  beep(160,.1,.2);
+  if(!S.solo) send({t:'nade'});
+  setTimeout(()=>{
+    n.classList.remove('fly');
+    $('boom').classList.add('on'); setTimeout(()=>$('boom').classList.remove('on'),80);
+    bang(220,.9,1);
+    const v=$('cam'), z=NADES[t].zone, cx=v.videoWidth/2, cy=v.videoHeight/2;
+    const fresh = performance.now()-S.detAt < 800;
+    let best=0;
+    if(fresh) for(const p of S.persons){
+      const pcx=p.x+p.w/2, pcy=p.y+p.h/2;
+      const inX = Math.abs(pcx-cx) <= v.videoWidth*z/2 + p.w/2;
+      const inY = Math.abs(pcy-cy) <= v.videoHeight*z/2 + p.h/2;
+      if(inX&&inY) best=Math.max(best,Math.min(1,p.h/v.videoHeight/0.6));
+    }
+    if(best>0){
+      const dmg=Math.round(NADES[t].dmg*Math.max(.35,best));
+      hitMarker(false);
+      if(S.solo) feed(`${NADES[t].n}granate: ${dmg} Schaden`);
+      else send({t:'hit',dmg,w:NADES[t].n+'granate',hs:false});
+    } else feed('Granate: kein Treffer');
+  },2000);
+}
+
+// ---------- Treffer kassieren ----------
+function takeHit(m){
+  if(!S.running||S.dead||S.phase!=='fight') return;
+  S.hp=Math.max(0,S.hp-m.dmg);
+  const v=$('vign'); v.classList.add('hurt'); setTimeout(()=>v.classList.remove('hurt'),120);
+  bang(300,.25,.6);
+  try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}
+  feed(`Getroffen von ${m.w}${m.hs?' (Kopf!)':''}: −${m.dmg}`);
+  let died=false;
+  if(S.hp<=0){ S.lives--; died=true; }
+  drawHud();
+  send({t:'state',hp:S.hp,max:S.maxHp,lives:S.lives,died});
+  if(died){
+    if(S.lives<=0){
+      const w = S.role==='def'?'att':'def';
+      send({t:'over',winner:w}); finish(w); return;
+    }
+    // Respawn (Angreifer)
+    S.dead=true; setZoom(false);
+    const until=Date.now()+8000;
+    const d=$('dead'); d.classList.remove('hide');
+    const iv=setInterval(()=>{
+      const s=Math.ceil((until-Date.now())/1000);
+      d.innerHTML=`Ausgeschaltet<br><small>Geh zurück zum Startpunkt · ${Math.max(0,s)}</small>`;
+      if(s<=0||!S.running){
+        clearInterval(iv); d.classList.add('hide'); S.dead=false;
+        S.hp=S.maxHp; S.ammo={prim:GUNS[S.prim].mag,sec:GUNS[S.sec].mag}; S.nades={frag:NADES.frag.cnt,he:NADES.he.cnt};
+        drawHud(); drawAmmo(); send({t:'state',hp:S.hp,max:S.maxHp,lives:S.lives,died:false});
+      }
+    },250);
+  }
+}
+
+function finish(winner,msg){
+  if(!S.running) return;
+  S.running=false; clearInterval(tick); setZoom(false); S.holding=false;
+  try{wake&&wake.release()}catch(e){}
+  $('banner').innerHTML=''; $('dead').classList.add('hide');
+  const won = winner && winner===S.role;
+  $('overT').textContent = msg? 'Spiel beendet' : (won?'Gewonnen!':'Verloren');
+  $('overS').textContent = msg || (winner==='def'?'Der Verteidiger hat gehalten.':'Der Angreifer hat das Haus eingenommen.');
+  $('over').classList.remove('hide');
+  if(!msg) beep(won?660:200,.5,.25);
+}
+$('againBtn').onclick=()=>{ $('game').classList.add('hide'); $('menu').classList.remove('hide'); $('over').classList.add('hide'); };
+$('quit').onclick=()=>{ if(!S.solo) send({t:'quit'}); finish(null,'Du hast das Spiel beendet.'); };
+
+// ================= Steuerung =================
+let autoTimer=null;
+function press(btn){
+  btn.classList.add('down'); S.holding=true;
+  shoot();
+  const g=GUNS[gunId()];
+  clearInterval(autoTimer);
+  if(g.auto) autoTimer=setInterval(()=>{ if(S.holding) shoot(); }, Math.max(30,60000/g.rpm));
+}
+function release(btn){ btn.classList.remove('down'); S.holding=false; clearInterval(autoTimer); }
+for(const id of ['fireL','fireR']){
+  const b=$(id);
+  b.addEventListener('touchstart',e=>{e.preventDefault();press(b)},{passive:false});
+  b.addEventListener('touchend',e=>{e.preventDefault();release(b)},{passive:false});
+  b.addEventListener('touchcancel',()=>release(b));
+  b.addEventListener('mousedown',()=>press(b));
+  b.addEventListener('mouseup',()=>release(b));
+  b.addEventListener('mouseleave',()=>release(b));
+}
+// Touch löst sonst zusätzlich click aus: Flag gegen Doppelauslösung
+for(const [id,fn] of [['reloadBtn',reload],['swapBtn',swap],['zoomBtn',()=>setZoom(!S.zoom)],['nadeBtn',throwNade],['nadeType',()=>{S.nadeType=S.nadeType==='frag'?'he':'frag';click();drawAmmo();}]]){
+  const b=$(id); let t=0;
+  b.addEventListener('touchstart',e=>{e.preventDefault();t=Date.now();fn()},{passive:false});
+  b.addEventListener('click',()=>{ if(Date.now()-t>600) fn(); });
+}
+document.addEventListener('gesturestart',e=>e.preventDefault());
+}
+</script>
+</body>
+</html>
